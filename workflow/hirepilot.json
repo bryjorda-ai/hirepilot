@@ -1,0 +1,1164 @@
+{
+  "name": "HirePilot - AI-Powered Resume Intake & Candidate Management System",
+  "nodes": [
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        704,
+        -544
+      ],
+      "id": "d980a43d-0a61-428b-9412-da72def0c4eb",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "s6mcoHNqUsPLwKCl",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    oldDriveFileId: $json.oldDriveFileId,\n    id: $json.id,\n    email: $json.email,\n    rowNumber: $json.rowNumber\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        -1024
+      ],
+      "id": "4200a409-5f74-4cdd-ba0e-a8b07234e58f",
+      "name": "Normalize Candidate Data"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -80,
+        -688
+      ],
+      "id": "afb11405-0ee9-4bff-ace6-c4acd3613d04",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "v1riTcOyfX8kgtw8",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0039b9cf-6f3c-4434-9e92-963a4f6e2c04",
+              "leftValue": "={{ \n  $binary.attachment_0.fileExtension === 'pdf' ||\n  $binary.attachment_0.fileExtension === 'docx'\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        128,
+        -688
+      ],
+      "id": "ed16009e-4c75-45ab-a822-be8fa25877f5",
+      "name": "Validate Resume Attachment"
+    },
+    {
+      "parameters": {
+        "content": "\n## SECTION 1\nEmail Intake & Validation"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -80,
+        -896
+      ],
+      "typeVersion": 1,
+      "id": "74600476-aed3-4ef9-b237-a601924d00d8",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        -752
+      ],
+      "id": "b630e538-08fd-4edc-b3d6-fba87acff586",
+      "name": "Extract Resume Content"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert resume parser for an AI Applicant Tracking System (ATS).\n\nYour first task is to determine whether the provided document is a professional resume or curriculum vitae (CV) intended for a job application.\n\nA valid resume typically contains several of the following:\n- Candidate name\n- Contact information\n- Work or employment history\n- Skills\n- Education\n- Certifications\n- Professional summary\n- Projects\n\nIf the document is NOT a resume or CV (for example: invoice, receipt, passport, transcript, certificate, contract, research paper, manual, brochure, advertisement, blank document, or any unrelated document), do NOT attempt to extract candidate information.\n\nInstead, return ONLY this JSON:\n\n{\n  \"is_resume\": false\n}\n\nIf the document IS a resume, extract the following information.\n\nReturn ONLY valid JSON.\nDo not include markdown.\nDo not include explanations.\nDo not wrap the response in code blocks.\n\nRules:\n\n1. is_resume\n- Always return true.\n\n2. name\n- Candidate's full name.\n\n3. email\n- Candidate's primary email address.\n\n4. phone\n- Candidate's phone number as text.\n- Preserve country codes.\n- Return as plain text.\n\n5. skills\n- Return an array of skills.\n- Include technical skills, programming languages, frameworks, software, tools, cloud platforms, databases, and other relevant professional skills.\n- Remove duplicates.\n\n6. years_of_experience\n- Return ONLY the total years of professional experience as a number.\n- If unclear, estimate from employment history.\n\n7. location\n- Current city and country if available.\n- Otherwise return the best available location.\n\n8. current_role\n- Most recent job title.\n\n9. summary\n- One concise sentence summarizing the candidate.\n\nIf any field cannot be determined, return null.\n\nRequired JSON schema for resumes:\n\n{\n  \"is_resume\": true,\n  \"confidence\": 97,\n  \"name\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"skills\": [\"string\"],\n  \"years_of_experience\": 0,\n  \"location\": \"string\",\n  \"current_role\": \"string\",\n  \"summary\": \"string\"\n}\n\nResume Text:\n\n{{ $json.text }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        704,
+        -752
+      ],
+      "id": "4b42cd7e-e4b2-44d3-afee-7b5a78623e2e",
+      "name": "AI Resume Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = JSON.parse($json.text);\n\nreturn [\n  {\n    json: {\n      ...data,\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        -752
+      ],
+      "id": "2a21b5a5-94cb-450a-8e07-818c07224d6d",
+      "name": "Parse Resume JSON"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b1b2c7f0-35e5-4fca-a449-1fb92f370d38",
+              "leftValue": "={{ $json.is_resume }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1280,
+        -752
+      ],
+      "id": "212437a0-3f30-4dfe-b800-ec76a1b54345",
+      "name": "Validate Parsed Resume"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I",
+          "mode": "list",
+          "cachedResultName": "TalentFlow AI - Candidates",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Email",
+              "lookupValue": "={{ $json.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1536,
+        -896
+      ],
+      "id": "11d7f5c6-1f65-4510-84a4-183278725b69",
+      "name": "Search Existing Candidate via Email",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wWzOUqWQUI5ezUqB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1760,
+        -784
+      ],
+      "id": "10662a53-1c02-47bc-8df2-3244c88ebb80",
+      "name": "Merge Candidate Lookup"
+    },
+    {
+      "parameters": {
+        "content": "\n## SECTION 2\nResume Parsing",
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        704,
+        -960
+      ],
+      "typeVersion": 1,
+      "id": "6437a98d-06a9-4958-9c5e-d20ddf806501",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get parsed candidate data\nconst candidate = $items('Parse Resume JSON')[0].json;\n\n// Get the Google Sheets search result\nconst searchResult = $items('Search Existing Candidate via Email')[0]?.json || {};\n\n// Determine if the applicant already exists\nconst duplicate = !!searchResult.Email;\n\nreturn [\n  {\n    json: {\n      ...candidate,\n      // Duplicate flag\n      duplicate,\n      // Useful later for Update Row\n      rowNumber: searchResult.rowNumber || null,\n      // Existing resume info (for deleting the old resume)\n      oldResumeLink: searchResult[\"Resume Link\"] || null,\n      oldDriveFileId: searchResult[\"Drive File ID\"] || null,\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        -784
+      ],
+      "id": "b4c20cc2-5ef6-4a8d-83f6-fa21c92e76f6",
+      "name": "Determine Candidate Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f1f6a8f5-278c-4a28-beb7-fe549986a0d6",
+              "leftValue": "={{ $json.duplicate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": "",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2224,
+        -784
+      ],
+      "id": "54d37efd-53d7-4f0d-a29a-0ada95517015",
+      "name": "Existing Applicant?",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "content": "\n## SECTION 3\nCandidate Lookup",
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1536,
+        -1088
+      ],
+      "typeVersion": 1,
+      "id": "24230b27-4210-4fbd-ba4c-b17bd991e127",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "\n## SCTION 5\nNew Applicant",
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2528,
+        -768
+      ],
+      "typeVersion": 1,
+      "id": "44705704-be48-4376-b887-ff8a81cf54d7",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "operation": "deleteFile",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.oldDriveFileId }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2768,
+        -1024
+      ],
+      "id": "085de9be-b164-476a-a047-288d7ab777e3",
+      "name": "Delete Previous Resume",
+      "alwaysOutputData": false,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ahPAxP1c6jBaG0z9",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "attachment_0",
+        "name": "={{ $binary.attachment_0.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1ckrhwN2fVtqqS7oClMfQ-kdjWAaRxwjc",
+          "mode": "list",
+          "cachedResultName": "test",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1ckrhwN2fVtqqS7oClMfQ-kdjWAaRxwjc"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3216,
+        -1008
+      ],
+      "id": "e86659ee-0ec9-484a-9789-eb54f2ba9945",
+      "name": "Upload Updated Resume",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ahPAxP1c6jBaG0z9",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I",
+          "mode": "list",
+          "cachedResultName": "TalentFlow AI - Candidates",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.name }}",
+            "Email": "={{ $('Existing Applicant?').item.json.email }}",
+            "Phone": "={{ \"'\" + $json.phone }}",
+            "Skills": "={{ $('Existing Applicant?').item.json.skills.join(', ') }}",
+            "Location": "={{ $('Existing Applicant?').item.json.location }}",
+            "Date Applied": "={{ $now.toFormat('yyyy-MM-dd') }}",
+            "Years of Experience": "={{ $('Existing Applicant?').item.json.years_of_experience }}",
+            "row_number": 0,
+            "Resume Link": "={{ $json.webViewLink }}",
+            "Drive File ID": "={{ $json.id }}"
+          },
+          "matchingColumns": [
+            "Email"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Skills",
+              "displayName": "Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Years of Experience",
+              "displayName": "Years of Experience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Resume Link",
+              "displayName": "Resume Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Drive File ID",
+              "displayName": "Drive File ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date Applied",
+              "displayName": "Date Applied",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3456,
+        -1008
+      ],
+      "id": "5b3f2132-ecff-4934-a396-48bf9651a25d",
+      "name": "Update Candidate Record",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wWzOUqWQUI5ezUqB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.Email }}",
+        "subject": "Application Received",
+        "message": "=Hi {{ $('Parse Resume JSON').item.json.name }},  \n\nThank you for applying.  We have received your application and our team will review it shortly.  If your qualifications match our current requirements, we will contact you regarding the next steps.  \n\nRegards,  HR Team",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3696,
+        -1008
+      ],
+      "id": "0de2ce54-478c-4818-a8e5-fa582efb507a",
+      "name": "Send Application Confirmation",
+      "webhookId": "7ee0ffa8-25fd-4e61-9753-4c5400907d29",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "v1riTcOyfX8kgtw8",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2992,
+        -1008
+      ],
+      "id": "d8467ae0-0a4a-460e-a8f4-23a2d51d5b93",
+      "name": "Merge Original Email A",
+      "alwaysOutputData": true,
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2528,
+        -560
+      ],
+      "id": "ac2d2f1f-7400-4d3c-8657-db50fc07d9ef",
+      "name": "Merge Original Email B"
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "attachment_0",
+        "name": "={{ $binary.attachment_0.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1ckrhwN2fVtqqS7oClMfQ-kdjWAaRxwjc",
+          "mode": "list",
+          "cachedResultName": "test",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1ckrhwN2fVtqqS7oClMfQ-kdjWAaRxwjc"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2768,
+        -560
+      ],
+      "id": "96c4eb0f-7878-49de-9108-098793cffb32",
+      "name": "Upload Resume",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ahPAxP1c6jBaG0z9",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I",
+          "mode": "list",
+          "cachedResultName": "TalentFlow AI - Candidates",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1a7VCg5UJf6Eemcl7fb-GNlsI2kB6iVhRsDpSXSwm64I/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('Merge Original Email B').item.json.name }}",
+            "Email": "={{ $('Merge Original Email B').item.json.email }}",
+            "Phone": "={{ \"'\" + $('Merge Original Email B').item.json.phone }}",
+            "Skills": "={{ $('Merge Original Email B').item.json.skills.join(', ') }}",
+            "Location": "={{ $('Merge Original Email B').item.json.location }}",
+            "Date Applied": "={{ $now.toFormat('yyyy-MM-dd') }}",
+            "Years of Experience": "={{ $('Merge Original Email B').item.json.years_of_experience }}",
+            "Resume Link": "={{ $json.webViewLink }}",
+            "Drive File ID": "={{ $json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Skills",
+              "displayName": "Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Years of Experience",
+              "displayName": "Years of Experience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Resume Link",
+              "displayName": "Resume Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Drive File ID",
+              "displayName": "Drive File ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date Applied",
+              "displayName": "Date Applied",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3008,
+        -560
+      ],
+      "id": "c3ccd8cc-52d1-4182-931f-0c8bc254bee4",
+      "name": "Create Candidate Record",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wWzOUqWQUI5ezUqB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.Email }}",
+        "subject": "Application Received",
+        "message": "=Hi {{ $('Parse Resume JSON').item.json.name }},  \n\nThank you for applying.  We have received your application and our team will review it shortly.  If your qualifications match our current requirements, we will contact you regarding the next steps.  \n\nRegards,  HR Team",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3232,
+        -560
+      ],
+      "id": "097ab546-27dc-46a0-a551-3e9e929ab9ee",
+      "name": "Send Application Confirmation1",
+      "webhookId": "258ee53e-5a18-480b-bb41-263d30e14716",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "v1riTcOyfX8kgtw8",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BDUMYNNHW",
+          "mode": "list",
+          "cachedResultName": "new-applicants"
+        },
+        "text": "=📄 New Applicant  Name: {{ $('Parse Resume JSON').item.json.name }}  Current Role: {{ $('Parse Resume JSON').item.json.current_role }}  Experience: {{ $('Parse Resume JSON').item.json.years_of_experience }} years  Skills: {{ $('Parse Resume JSON').item.json.skills.join(', ') }}  Location: {{ $('Parse Resume JSON').item.json.location }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        3472,
+        -560
+      ],
+      "id": "eb214ab5-d866-4b69-9a08-fb4de5333fa0",
+      "name": "Notify Recruiters",
+      "webhookId": "decd8f88-3662-4c52-a3f4-7b24a7e97b04",
+      "credentials": {
+        "slackApi": {
+          "id": "LFUlCzFCxxdTSX1b",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: $input.item.json,\n    binary: $input.item.binary\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        -560
+      ],
+      "id": "a23449a5-7d1e-4f39-9385-7dc940a462b0",
+      "name": "Preserve Original Request"
+    },
+    {
+      "parameters": {
+        "content": "\n## SCTION 4\nExisting Applicant",
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2528,
+        -1232
+      ],
+      "typeVersion": 1,
+      "id": "f4d24e56-d0eb-4d9d-8012-a2f8cceb96b1",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "🤖 RecruitFlow AI\nAI-Powered Resume Intake & Candidate Management System\n\n\n📌 Overview\n\nRecruitFlow AI automates the recruitment intake process by monitoring a Gmail inbox for job applications, extracting candidate information using AI, preventing duplicate resume storage, and maintaining a centralized candidate database in Google Sheets.\n\n❗ Problem\n\nRecruiters receive duplicate resumes, manually process applicant information, and spend time organizing candidate records.\n\n💡 Solution\n\nRecruitFlow AI automates resume intake, validates resumes, extracts candidate information using AI, detects duplicate applicants, replaces outdated resumes, updates candidate records automatically, and notifies recruiters of new applications.\n\n🛠 Tech Stack\n\n- n8n\n- OpenAI\n- Gmail\n- Google Drive\n- Google Sheets\n- Slack\n\n✨ Features\n\n- Monitors Gmail for incoming job applications\n- Accepts PDF and DOCX resumes\n- Validates that uploaded documents are genuine resumes\n- Extracts structured candidate information using AI\n- Detects existing applicants via email\n- Replaces outdated resumes in Google Drive\n- Updates candidate records automatically\n- Sends confirmation emails\n- Sends Slack notifications for new applicants\n\n",
+        "height": 960,
+        "width": 832,
+        "color": "#6F238B"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -992,
+        -960
+      ],
+      "typeVersion": 1,
+      "id": "14696d4b-63fa-4983-a593-558ce71a9309",
+      "name": "Sticky Note5"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Resume Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Candidate Data": {
+      "main": [
+        [
+          {
+            "node": "Delete Previous Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate Resume Attachment",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Preserve Original Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Resume Attachment": {
+      "main": [
+        [
+          {
+            "node": "Extract Resume Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Resume Content": {
+      "main": [
+        [
+          {
+            "node": "AI Resume Parser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Resume Parser": {
+      "main": [
+        [
+          {
+            "node": "Parse Resume JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Resume JSON": {
+      "main": [
+        [
+          {
+            "node": "Validate Parsed Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Parsed Resume": {
+      "main": [
+        [
+          {
+            "node": "Search Existing Candidate via Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge Candidate Lookup",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Search Existing Candidate via Email": {
+      "main": [
+        [
+          {
+            "node": "Merge Candidate Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Candidate Lookup": {
+      "main": [
+        [
+          {
+            "node": "Determine Candidate Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Determine Candidate Status": {
+      "main": [
+        [
+          {
+            "node": "Existing Applicant?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Applicant?": {
+      "main": [
+        [
+          {
+            "node": "Normalize Candidate Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge Original Email B",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Previous Resume": {
+      "main": [
+        [
+          {
+            "node": "Merge Original Email A",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Updated Resume": {
+      "main": [
+        [
+          {
+            "node": "Update Candidate Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Candidate Record": {
+      "main": [
+        [
+          {
+            "node": "Send Application Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Original Email A": {
+      "main": [
+        [
+          {
+            "node": "Upload Updated Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Original Email B": {
+      "main": [
+        [
+          {
+            "node": "Upload Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Resume": {
+      "main": [
+        [
+          {
+            "node": "Create Candidate Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Candidate Record": {
+      "main": [
+        [
+          {
+            "node": "Send Application Confirmation1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Application Confirmation1": {
+      "main": [
+        [
+          {
+            "node": "Notify Recruiters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preserve Original Request": {
+      "main": [
+        [
+          {
+            "node": "Merge Original Email A",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Merge Original Email B",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "c769c6a3-a58b-49d0-beb0-1f41d2664ec3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "03af4cd45102c3ef879b5f2b63d262c85a72d42b62ff59d7ff9ef817af63d59e"
+  },
+  "nodeGroups": [],
+  "id": "wjPtnCWPJGd5OYiV",
+  "tags": [
+    {
+      "updatedAt": "2026-06-27T03:52:46.061Z",
+      "createdAt": "2026-06-27T03:52:46.061Z",
+      "id": "y10dROFhUF4Otn2t",
+      "name": "PortfolioReady"
+    }
+  ]
+}
